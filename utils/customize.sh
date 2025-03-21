@@ -1,6 +1,6 @@
-# Copyright 2020 - 2022 The Litegapps Project
+# Copyright 2020 - 2025 The Litegapps Project
 # customize.sh 
-# latest update 22-05-2022
+# latest update 27-03-2025
 # By wahyu6070
 
 chmod 755 $MODPATH/bin/functions
@@ -19,34 +19,34 @@ cdir $(diname $log)
 
 #path
 if [ -f /system_root/system/build.prop ]; then
-	SYSTEM=/system_root/system 
-elif [ -f /system_root/build.prop ]; then
-	SYSTEM=/system_root
-elif [ -f /system/system/build.prop ]; then
-	SYSTEM=/system/system
-else
-	SYSTEM=/system
-fi
+		SYSTEM=/system_root/system 
+	elif [ -f /system_root/build.prop ]; then
+		SYSTEM=/system_root
+	elif [ -f /system/system/build.prop ]; then
+		SYSTEM=/system/system
+	else
+		SYSTEM=/system
+	fi
 
-if [ ! -L $SYSTEM/vendor ]; then
-	VENDOR=$SYSTEM/vendor
-else
-	VENDOR=/vendor
-fi
+	if [ ! -L $SYSTEM/vendor ]; then
+		VENDOR=$SYSTEM/vendor
+	else
+		VENDOR=/vendor
+	fi
 
-# /product dir (android 10+)
-if [ ! -L $SYSTEM/product ]; then
-	PRODUCT=$SYSTEM/product
-else
-	PRODUCT=/product
-fi
+	# /product dir (android 10+)
+	if [ ! -L $SYSTEM/product ]; then
+		PRODUCT=$SYSTEM/product
+	else
+		PRODUCT=/product
+	fi
 
-# /system_ext dir (android 11+)
-if [ ! -L $SYSTEM/system_ext ]; then
-	SYSTEM_EXT=$SYSTEM/system_ext
-else
-	SYSTEM_EXT=/system_ext
-fi
+	# /system_ext dir (android 11+)
+	if [ ! -L $SYSTEM/system_ext ]; then
+		SYSTEM_EXT=$SYSTEM/system_ext
+	else
+		SYSTEM_EXT=/system_ext
+	fi
 
 litegapps_info
 
@@ -84,20 +84,6 @@ magisk)
 ;;
 esac
 
-# Test /data rw partition
-case $TYPEINSTALL in
-magisk | magisk_module)
-	DIR_TEST=/data/adb/test8989
-	cdir $DIR_TEST
-	touch $DIR_TEST/io
-	if [ -f $DIR_TEST/io ]; then
-		del $DIR_TEST
-	else
-		report_bug "/data partition is encrypt or read only"
-	fi
-;;
-esac
-
 
 #bin
 bin=$MODPATH/bin/$ARCH
@@ -107,18 +93,10 @@ chmod -R 755 $bin
 #checking format file
 if [ -f $files/files.tar.xz ]; then
 	format_file=xz
-elif [ -f $files/files.tar.7z ]; then
-	format_file=7za
 elif [ -f $files/files.tar.br ]; then
 	format_file=brotli
-elif [ -f $files/files.tar.gz ]; then
-	format_file=gzip
-elif [ -f $files/files.tar.zst ]; then
-	format_file=zstd
-elif [ -f $files/files.tar.zip ]; then
-	format_file=zip
 else
-	report_bug "Files format not found or format not support"
+	report_bug "File Gapps not found or format not support"
 	listlog $files
 fi
 sedlog "Format file : $format_file"
@@ -130,26 +108,14 @@ for W in $format_file tar zip; do
 done
 
 #extracting file format
-printlog "- Extracting Files"
+printlog "- Extracting Gapps"
 case $format_file in
 xz)
 	$bin/xz -d $files/files.tar.xz || report_bug "Failed extract <files.tar.xz>"
 ;;
-7za)
-	$bin/7za e -y $files/files.tar.7z >/dev/null || report_bug "Failed extract <files.tar.7z>"
-	;;
-gunzip)
-	$bin/gzip -d $files/files.tar.gz || report_bug "Failed extract <files.tar.gz>"
-	;;
 brotli)
 	$bin/brotli -dj $files/files.tar.br || report_bug "Failed extract <files.tar.br>"
 	;;
-zstd)
-	$bin/zstd -df --rm $files/files.tar.zst || report_bug "Failed extract <files.tar.zst>"
-	;;
-zip)
-	unzip -o $files/files.tar.zip -d $files >/dev/null || report_bug "Failed extract <files.tar.zip>"
-;;
 *)
 	report_bug "File format not support"
 	listlog $files ;;
@@ -179,9 +145,30 @@ $SYSTEM_EXT
 
 
 ## app and priv-app debloat
-if [ $TYPEINSTALL = magisk ]; then
+if $BOOTMODE; then
 	printlog "- Debloating Systemless"
 	#app
+	if $APATCH || $KSU; then
+	for B1 in app priv-app; do
+		for B2 in $(READ_FILE $LIST/app); do
+			if [ -d $SYSTEM/$B1/$B2 ]; then
+				printlog "- Debloating Dir $SYSTEM/$B1/$B2"
+				cdir $MODPATH/system/$B1/$B2
+				touch $MODPATH/system/$B1/$B2/${B2}.apk
+			fi
+			if [ -d $PRODUCT/$B1/$B2 ]; then
+				printlog "- Debloating Dir $PRODUCT/$B1/$B2"
+				cdir $MODPATH/system/product/$B1/$B2
+				touch $MODPATH/system/product/$B1/$B2/${B2}.apk
+			fi
+			if [ -d $SYSTEM_EXT/$B1/$B2 ]; then
+				printlog "- Debloating Dir $SYSTEM_EXT/$B1/$B2"
+				cdir $MODPATH/system/system_ext/$B1/$B2
+				touch $MODPATH/system/system_ext/$B1/$B2/${B2}.apk
+			fi
+		done
+	done
+	else
 	for B1 in app priv-app; do
 		for B2 in $(READ_FILE $LIST/app); do
 			if [ -d $SYSTEM/$B1/$B2 ]; then
@@ -198,6 +185,8 @@ if [ $TYPEINSTALL = magisk ]; then
 			fi
 		done
 	done
+	
+	fi
 	
 else
 	for A1 in $PARTITIONS; do
@@ -216,7 +205,7 @@ fi
 # etc,framework,lib and overlay debloat
 #
 
-if [ $TYPEINSTALL = magisk ]; then
+if $BOOTMODE; then
 	#overlay
 	for B1 in overlay; do
 		for B2 in $(READ_FILE $LIST/overlay); do
@@ -478,9 +467,11 @@ fi
 #module
 printlog "- Installing Modules"
 for TY in $(ls -1 $MODPATH/modules/$ARCH/$API); do
-	printlog "- Installing $(cat $MODPATH/modules/$ARCH/$API/$TY/name)"
-	cp -rdf $MODPATH/modules/$ARCH/$API/$TY/system/* $MODPATH/system/
+	printlog "- Installing $TY"
+	cp -rdf $MODPATH/modules/$ARCH/$API/$TY/files/system/* $MODPATH/system/
 done
+
+exit 0
 
 #Permissions
 find $MODPATH/system -type d 2>/dev/null | while read setperm_dir; do
@@ -502,20 +493,17 @@ if [ -d $MODPATH/system/product/overlay ]; then
 
 fi
 
-case $TYPEINSTALL in
-magisk | magisk_module)
-	[ "$MAGISKUP" ] || MAGISKUP=$MODPATH
+if $BOOTMODE; then
 	printlog "- Cleaning Cache"
 	TMP_LIST="
 	$tmp
-	$MAGISKUP/modules
-	$MAGISKUP/bin
-	$MAGISKUP/list
-	$MAGISKUP/files
+	$MODPATH/modules
+	$MODPATH/bin
+	$MODPATH/list
+	$MODPATH/files
 	"
 	for Y4 in $TMP_LIST; do
 		del $Y4
 	done
-;;
-esac
+fi
 print " "

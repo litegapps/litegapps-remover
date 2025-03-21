@@ -1,8 +1,8 @@
 name.builder=wahyu6070
-version=1
-version.code=1
+version=202503
+version.code=202503
 arch=arm64
-api=32
+api=34
 compression=xz
 compression.level=1
 zip.level=9
